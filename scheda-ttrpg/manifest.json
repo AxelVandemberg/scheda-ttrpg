@@ -1,0 +1,14 @@
+{
+  "name": "La Mia Scheda TTRPG",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "action": {
+    "title": "Scheda Personaggio",
+    "icon": "/icon.png",
+    "handler": {
+      "url": "index.html",
+      "width": 500,
+      "height": 700
+    }
+  }
+}

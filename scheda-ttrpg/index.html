@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scheda Personaggio - TTRPG v3.3 per OBR</title>
+    
+    <script src="https://unpkg.com/@owlbear-rodeo/sdk"></script>
+    
+    <style>
+        :root {
+            --bg-color: #121418;       
+            --panel-bg: #1e2229;       
+            --input-bg: #171a1f;       
+            --accent-color: #60a5fa;   
+            --special-color: #ef4444;
+            --text-main: #e2e8f0;      
+            --text-muted: #94a3b8;     
+            --border-color: #2d3748;   
+            --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+            --radius: 8px;             
+            --pip-empty: #2d3748;
+        }
+
+        * { box-sizing: border-box; outline: none; }
+        
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Inter', system-ui, sans-serif;
+            margin: 0; padding: 30px 15px;
+            line-height: 1.5;
+        }
+        
+        .character-sheet {
+            max-width: 1100px;
+            margin: 0 auto;
+            display: grid;
+            gap: 25px;
+        }
+        
+        .header { text-align: center; border-bottom: 1px solid var(--border-color); padding-bottom: 20px; }
+        .header h1 { margin: 0; font-weight: 300; letter-spacing: 4px; text-transform: uppercase; }
+
+        .panel {
+            background-color: var(--panel-bg);
+            border-radius: var(--radius);
+            padding: 20px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border-color);
+        }
+
+        h3.section-title {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin: 0 0 15px 0;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+        }
+
+        input[type="text"], input[type="number"], textarea, select {
+            width: 100%;
+            background-color: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            color: var(--text-main);
+            padding: 10px;
+            font-family: inherit;
+            transition: 0.2s;
+        }
+        input:focus, textarea:focus, select:focus { border-color: var(--accent-color); background-color: #232730; }
+        label { display: block; color: var(--text-muted); font-size: 0.8rem; margin-bottom: 4px; }
+
+        .identity-panel { display: grid; grid-template-columns: 180px 1fr; gap: 20px; }
+        .image-preview {
+            width: 100%; aspect-ratio: 3/4;
+            background: var(--input-bg);
+            border: 2px dashed var(--border-color);
+            border-radius: var(--radius);
+            display: flex; align-items: center; justify-content: center;
+            overflow: hidden; cursor: pointer;
+        }
+        .image-preview img { width: 100%; height: 100%; object-fit: cover; }
+
+        /* STATUS TRACKERS */
+        .status-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .track-box { background: var(--input-bg); padding: 15px; border-radius: 4px; }
+        .track-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .track-title { font-weight: bold; font-size: 0.9rem; text-transform: uppercase; }
+        .track-slots { display: flex; flex-wrap: wrap; gap: 6px; }
+        .slot-circle {
+            width: 20px; height: 20px;
+            border: 2px solid var(--border-color); border-radius: 50%;
+            cursor: pointer;
+        }
+        .slot-circle.filled-red { background: #ef4444; border-color: #ef4444; }
+        .slot-circle.filled-blue { background: #3b82f6; border-color: #3b82f6; }
+        .slot-circle.filled-green { background: #10b981; border-color: #10b981; }
+
+        /* PIP SYSTEM */
+        .pip-row { display: flex; justify-content: center; gap: 4px; cursor: pointer; }
+        .pip {
+            width: 14px; height: 14px;
+            border-radius: 50%;
+            background-color: var(--pip-empty);
+            transition: all 0.2s;
+            border: 1px solid transparent;
+        }
+        .pip.val-1 { background-color: var(--accent-color); box-shadow: 0 0 4px var(--accent-color); }
+        .pip.val-2 { background-color: var(--special-color); box-shadow: 0 0 4px var(--special-color); }
+
+        .attributes-container { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; }
+        .attr-col { background: var(--input-bg); border-radius: var(--radius); padding: 15px; border: 1px solid var(--border-color); }
+        .attr-header { text-align: center; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color); }
+        .attr-name { font-size: 1.1rem; font-weight: bold; color: var(--accent-color); text-transform: uppercase; }
+        
+        .skill-item { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .skill-name { font-size: 0.85rem; }
+        .skill-pips .pip { width: 10px; height: 10px; }
+
+        /* MINION SECTION */
+        .minion-header {
+            display: flex; justify-content: space-between; align-items: center;
+            background: #2d3748; padding: 12px 20px; border-radius: var(--radius);
+            cursor: pointer; margin-bottom: 10px; border: 1px solid var(--border-color);
+        }
+        .minion-content { display: none; margin-top: 15px; border-top: 2px solid var(--accent-color); padding-top: 20px; }
+        .minion-grid { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 15px; margin-bottom: 15px; }
+        .minion-skills { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 15px 0; }
+        .minion-stat-box { background: var(--input-bg); padding: 12px; border-radius: 4px; border: 1px solid var(--border-color); }
+        .success-tracker { display: flex; gap: 15px; align-items: center; margin-bottom: 15px; }
+
+        /* GENERAL */
+        .talents-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .inventory-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 15px; }
+        .check-item { display: flex; align-items: center; gap: 10px; background: var(--input-bg); padding: 10px; border-radius: 4px; }
+        .check-item input[type="checkbox"] { width: 18px; height: 18px; }
+        .conditions-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .condition-item { display: flex; align-items: center; background: var(--input-bg); padding: 8px; border-radius: 4px; font-size: 0.9rem; }
+        .condition-item input { margin-right: 10px; }
+        .trauma-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; }
+
+        .controls-area { display: flex; justify-content: center; gap: 15px; flex-wrap: wrap; margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-color); }
+        button { padding: 8px 15px; background: var(--panel-bg); border: 1px solid var(--border-color); color: var(--text-main); border-radius: 4px; cursor: pointer; text-transform: uppercase; font-size: 0.8rem; }
+        button.primary { background: var(--accent-color); color: #fff; border: none; }
+        button.danger { color: #ef4444; border-color: #7f1d1d; }
+
+        @media (max-width: 900px) { .attributes-container { grid-template-columns: 1fr 1fr; } .status-grid { grid-template-columns: 1fr; } .minion-grid, .minion-skills { grid-template-columns: 1fr; } }
+        @media (max-width: 600px) { .identity-panel, .conditions-grid, .trauma-grid, .talents-grid { grid-template-columns: 1fr; } }
+
+        #message { position: fixed; bottom: 20px; right: 20px; padding: 15px; border-radius: 4px; color: white; display: none; z-index: 100; }
+        .success { background-color: #10b981; }
+    </style>
+</head>
+<body>
+
+    <div class="character-sheet">
+        <div class="header">
+            <h1>Scheda Personaggio</h1>
+        </div>
+        
+        <div class="panel identity-panel">
+            <div class="image-container">
+                <div class="image-preview" id="image-preview" onclick="document.getElementById('image-input').click()">
+                    <div class="image-placeholder" style="text-align:center; color: var(--text-muted);">
+                        <span style="font-size: 24px; display:block;">📷</span>Carica
+                    </div>
+                </div>
+                <input type="file" id="image-input" accept="image/*" style="display: none;">
+                <button id="remove-image-btn" style="display: none; width: 100%; margin-top:5px; font-size: 0.7rem;">Rimuovi</button>
+            </div>
+            <div class="identity-fields">
+                <div>
+                    <label>Nome / Soprannome</label>
+                    <input type="text" id="nickname" style="font-size: 1.2rem; font-weight: bold;">
+                </div>
+                <div style="flex-grow: 1;">
+                    <label>Descrizione / Archetipo</label>
+                    <textarea id="description" style="height: 100%; min-height: 80px;"></textarea>
+                </div>
+            </div>
+        </div>
+
+        <div class="status-grid">
+            <div class="track-box">
+                <div class="track-header">
+                    <span class="track-title" style="color:#ef4444">Ferite</span>
+                    <div>
+                        <button onclick="adjustTrackMax('wounds', -1)">-</button>
+                        <button onclick="adjustTrackMax('wounds', 1)">+</button>
+                    </div>
+                </div>
+                <div id="track-wounds" class="track-slots"></div>
+            </div>
+            <div class="track-box">
+                <div class="track-header">
+                    <span class="track-title" style="color:#3b82f6">Determinazione</span>
+                    <div>
+                        <button onclick="adjustTrackMax('determination', -1)">-</button>
+                        <button onclick="adjustTrackMax('determination', 1)">+</button>
+                    </div>
+                </div>
+                <div id="track-determination" class="track-slots"></div>
+            </div>
+            <div class="track-box">
+                <div class="track-header">
+                    <span class="track-title" style="color:#10b981">Fortuna</span>
+                    <div>
+                        <button onclick="adjustTrackMax('luck', -1)">-</button>
+                        <button onclick="adjustTrackMax('luck', 1)">+</button>
+                    </div>
+                </div>
+                <div id="track-luck" class="track-slots"></div>
+            </div>
+        </div>
+
+        <div class="attributes-container">
+            <div class="attr-col">
+                <div class="attr-header"><span class="attr-name">Forza</span><div class="pip-row" id="attr-strength"></div></div>
+                <div class="skills-list">
+                    <div class="skill-item"><span class="skill-name">Atletica</span><div class="pip-row skill-pips" id="skill-athletics"></div></div>
+                    <div class="skill-item"><span class="skill-name">Corpo a Corpo</span><div class="pip-row skill-pips" id="skill-melee"></div></div>
+                    <div class="skill-item"><span class="skill-name">Stamina</span><div class="pip-row skill-pips" id="skill-stamina"></div></div>
+                </div>
+            </div>
+            <div class="attr-col">
+                <div class="attr-header"><span class="attr-name">Agilità</span><div class="pip-row" id="attr-agility"></div></div>
+                <div class="skills-list">
+                    <div class="skill-item"><span class="skill-name">Mira</span><div class="pip-row skill-pips" id="skill-aim"></div></div>
+                    <div class="skill-item"><span class="skill-name">Mobilità</span><div class="pip-row skill-pips" id="skill-mobility"></div></div>
+                    <div class="skill-item"><span class="skill-name">Furtività</span><div class="pip-row skill-pips" id="skill-stealth"></div></div>
+                </div>
+            </div>
+            <div class="attr-col">
+                <div class="attr-header"><span class="attr-name">Intelletto</span><div class="pip-row" id="attr-intellect"></div></div>
+                <div class="skills-list">
+                    <div class="skill-item"><span class="skill-name">Artigianato</span><div class="pip-row skill-pips" id="skill-craft"></div></div>
+                    <div class="skill-item"><span class="skill-name">Percezione</span><div class="pip-row skill-pips" id="skill-perception"></div></div>
+                    <div class="skill-item"><span class="skill-name">Sopravvivenza</span><div class="pip-row skill-pips" id="skill-survival"></div></div>
+                </div>
+            </div>
+            <div class="attr-col">
+                <div class="attr-header"><span class="attr-name">Empatia</span><div class="pip-row" id="attr-empathy"></div></div>
+                <div class="skills-list">
+                    <div class="skill-item"><span class="skill-name">Curare</span><div class="pip-row skill-pips" id="skill-heal"></div></div>
+                    <div class="skill-item"><span class="skill-name">Intuito</span><div class="pip-row skill-pips" id="skill-insight"></div></div>
+                    <div class="skill-item"><span class="skill-name">Persuasione</span><div class="pip-row skill-pips" id="skill-persuasion"></div></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <div class="minion-header" onclick="toggleMinion()">
+                <h3 class="section-title" style="margin:0; border:none; color: var(--accent-color);">🐾 Compagno (Minion)</h3>
+                <span id="minion-toggle-icon">▼ Espandi</span>
+            </div>
+            
+            <div id="minion-section" class="minion-content">
+                <div class="minion-grid">
+                    <div>
+                        <label>Nome Compagno</label>
+                        <input type="text" id="minion-name">
+                    </div>
+                    <div>
+                        <label>Tipo</label>
+                        <select id="minion-type">
+                            <option value="non-morto">Non Morto</option>
+                            <option value="animale">Animale</option>
+                            <option value="costrutto">Costrutto</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Qualità</label>
+                        <select id="minion-quality">
+                            <option value="infima">Infima</option>
+                            <option value="media">Media</option>
+                            <option value="buona">Buona</option>
+                            <option value="eccezionale">Eccezionale</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="success-tracker">
+                    <div style="flex:1" class="minion-stat-box">
+                        <label>Successi Ottenuti / Necessari</label>
+                        <div style="display:flex; gap:5px;">
+                            <input type="number" id="minion-suc-got" placeholder="0">
+                            <span style="align-self:center">/</span>
+                            <input type="number" id="minion-suc-need" placeholder="0">
+                        </div>
+                    </div>
+                    <div style="flex:1" class="minion-stat-box">
+                        <div class="track-header">
+                            <span class="track-title" style="color:#ef4444; font-size: 0.75rem;">Ferite Minion</span>
+                            <div>
+                                <button onclick="adjustTrackMax('minionWounds', -1)">-</button>
+                                <button onclick="adjustTrackMax('minionWounds', 1)">+</button>
+                            </div>
+                        </div>
+                        <div id="track-minionWounds" class="track-slots"></div>
+                    </div>
+                </div>
+
+                <div class="minion-skills">
+                    <div class="minion-stat-box">
+                        <input type="text" id="minion-skill1-name" placeholder="Abilità 1" style="margin-bottom:8px; font-size:0.8rem;">
+                        <div class="pip-row skill-pips" id="minion-skill1-pips"></div>
+                    </div>
+                    <div class="minion-stat-box">
+                        <input type="text" id="minion-skill2-name" placeholder="Abilità 2" style="margin-bottom:8px; font-size:0.8rem;">
+                        <div class="pip-row skill-pips" id="minion-skill2-pips"></div>
+                    </div>
+                    <div class="minion-stat-box">
+                        <input type="text" id="minion-skill3-name" placeholder="Abilità 3" style="margin-bottom:8px; font-size:0.8rem;">
+                        <div class="pip-row skill-pips" id="minion-skill3-pips"></div>
+                    </div>
+                </div>
+
+                <div style="margin-bottom:15px;">
+                    <label>Talento del Compagno</label>
+                    <input type="text" id="minion-talent" placeholder="Descrizione del Talento unico...">
+                </div>
+
+                <div class="trauma-grid">
+                    <div>
+                        <label>Slot Miglioramento</label>
+                        <textarea id="minion-upgrades" style="min-height:80px" placeholder="Elenca i potenziamenti..."></textarea>
+                    </div>
+                    <div>
+                        <label>Condizioni & Traumi Minion</label>
+                        <textarea id="minion-status" style="min-height:80px" placeholder="Stati alterati o ferite permanenti..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3 class="section-title">Talenti Personaggio</h3>
+            <div class="talents-grid">
+                <input type="text" id="talent1" placeholder="Talento 1">
+                <input type="text" id="talent2" placeholder="Talento 2">
+                <input type="text" id="talent3" placeholder="Talento 3">
+                <input type="text" id="talent4" placeholder="Talento 4">
+                <input type="text" id="talent5" placeholder="Talento 5">
+            </div>
+            <h3 class="section-title" style="margin-top: 20px; color: #ef4444;">Debolezza</h3>
+            <input type="text" id="weakness" placeholder="Descrivi la tua Debolezza principale...">
+        </div>
+
+        <div class="panel">
+            <h3 class="section-title">Equipaggiamento & Ingombro</h3>
+            <div class="inventory-meta">
+                <div class="check-item"><label style="margin:0; flex-grow:1;">📦 Zaino Posseduto</label><input type="checkbox" id="has-backpack"></div>
+                <div class="check-item"><label style="margin:0; flex-grow:1;">⚖️ Ingombro Totale</label><input type="number" id="encumbrance" style="width: 60px;"></div>
+            </div>
+            <textarea id="equipped" style="min-height: 80px; margin-bottom: 15px;" placeholder="Equipaggiamento pronto..."></textarea>
+            <textarea id="inventory" style="min-height: 120px;" placeholder="Inventario generale..."></textarea>
+        </div>
+
+        <div class="panel">
+            <h3 class="section-title">Condizioni Personaggio</h3>
+            <div class="conditions-grid">
+                <div class="condition-item"><input type="checkbox" id="broken"><label>Spezzato</label></div>
+                <div class="condition-item"><input type="checkbox" id="darkness"><label>Buio</label></div>
+                <div class="condition-item"><input type="checkbox" id="onfire"><label>In fiamme</label></div>
+                <div class="condition-item"><input type="checkbox" id="drowning"><label>Annegamento</label></div>
+                <div class="condition-item"><input type="checkbox" id="poisoned"><label>Avvelenato</label></div>
+                <div class="condition-item"><input type="checkbox" id="sick"><label>Malato</label></div>
+                <div class="condition-item"><input type="checkbox" id="cold"><label>Infreddolito</label></div>
+                <div class="condition-item"><input type="checkbox" id="starving"><label>Denutrito</label></div>
+                <div class="condition-item"><input type="checkbox" id="sleepy"><label>Assonnato</label></div>
+            </div>
+        </div>
+
+        <div class="controls-area">
+            <button id="save-btn" class="primary">Salva in OBR</button>
+            <button id="export-btn">Esporta JSON</button>
+            <button id="import-btn">Importa JSON</button>
+            <button id="reset-btn" class="danger">Reset</button>
+            <input type="file" id="file-input" accept=".json" style="display: none;">
+        </div>
+
+        <div id="message"></div>
+    </div>
+
+    <script>
+        // Track Management
+        const tracks = {
+            wounds: { max: 5, current: [] },
+            determination: { max: 5, current: [] },
+            luck: { max: 3, current: [] },
+            minionWounds: { max: 5, current: [] }
+        };
+
+        const pipValues = {}; 
+        const pipIds = [
+            'attr-strength', 'attr-agility', 'attr-intellect', 'attr-empathy',
+            'skill-athletics', 'skill-melee', 'skill-stamina',
+            'skill-aim', 'skill-mobility', 'skill-stealth',
+            'skill-craft', 'skill-perception', 'skill-survival',
+            'skill-heal', 'skill-insight', 'skill-persuasion',
+            'minion-skill1-pips', 'minion-skill2-pips', 'minion-skill3-pips'
+        ];
+
+        let minionVisible = false;
+
+        function toggleMinion() {
+            minionVisible = !minionVisible;
+            document.getElementById('minion-section').style.display = minionVisible ? 'block' : 'none';
+            document.getElementById('minion-toggle-icon').textContent = minionVisible ? '▲ Contrai' : '▼ Espandi';
+        }
+
+        function renderTrack(type) {
+            const container = document.getElementById(`track-${type}`);
+            if(!container) return;
+            container.innerHTML = '';
+            
+            // Colore dinamico basato sul tipo
+            let colorClass = 'filled-red';
+            if(type === 'determination') colorClass = 'filled-blue';
+            if(type === 'luck') colorClass = 'filled-green';
+
+            for(let i = 0; i < tracks[type].max; i++) {
+                const circle = document.createElement('div');
+                circle.className = `slot-circle ${tracks[type].current.includes(i) ? colorClass : ''}`;
+                circle.onclick = () => {
+                    const idx = tracks[type].current.indexOf(i);
+                    if(idx > -1) tracks[type].current.splice(idx, 1);
+                    else tracks[type].current.push(i);
+                    renderTrack(type);
+                };
+                container.appendChild(circle);
+            }
+        }
+
+        function adjustTrackMax(type, delta) {
+            tracks[type].max = Math.max(1, Math.min(15, tracks[type].max + delta));
+            tracks[type].current = tracks[type].current.filter(i => i < tracks[type].max);
+            renderTrack(type);
+        }
+
+        function initPips() {
+            pipIds.forEach(id => {
+                if(!pipValues[id]) pipValues[id] = [0,0,0,0,0];
+                renderPipRow(id);
+            });
+        }
+
+        function renderPipRow(id) {
+            const container = document.getElementById(id);
+            if(!container) return;
+            container.innerHTML = '';
+            for(let i = 0; i < 5; i++) {
+                const val = pipValues[id][i];
+                const pip = document.createElement('div');
+                pip.className = `pip ${val === 1 ? 'val-1' : (val === 2 ? 'val-2' : '')}`;
+                pip.onclick = () => {
+                    pipValues[id][i] = (pipValues[id][i] + 1) % 3;
+                    renderPipRow(id);
+                };
+                container.appendChild(pip);
+            }
+        }
+
+        // --- IMAGE MANAGEMENT ---
+        let charImage = null;
+        document.getElementById('image-input').onchange = (e) => {
+            const reader = new FileReader();
+            reader.onload = (ev) => { charImage = ev.target.result; displayImage(charImage); };
+            reader.readAsDataURL(e.target.files[0]);
+        };
+        function displayImage(data) {
+            document.getElementById('image-preview').innerHTML = `<img src="${data}">`;
+            document.getElementById('remove-image-btn').style.display = 'block';
+        }
+        document.getElementById('remove-image-btn').onclick = () => {
+            charImage = null;
+            document.getElementById('image-preview').innerHTML = '<span style="font-size: 24px; display:block;">📷</span>Carica';
+            document.getElementById('remove-image-btn').style.display = 'none';
+        };
+
+        // --- DATA HUB ---
+        function collectData() {
+            return {
+                nickname: document.getElementById('nickname').value,
+                description: document.getElementById('description').value,
+                image: charImage,
+                tracks: tracks,
+                pips: pipValues,
+                minionVisible: minionVisible,
+                minion: {
+                    name: document.getElementById('minion-name').value,
+                    type: document.getElementById('minion-type').value,
+                    quality: document.getElementById('minion-quality').value,
+                    sucGot: document.getElementById('minion-suc-got').value,
+                    sucNeed: document.getElementById('minion-suc-need').value,
+                    skill1Name: document.getElementById('minion-skill1-name').value,
+                    skill2Name: document.getElementById('minion-skill2-name').value,
+                    skill3Name: document.getElementById('minion-skill3-name').value,
+                    talent: document.getElementById('minion-talent').value,
+                    upgrades: document.getElementById('minion-upgrades').value,
+                    status: document.getElementById('minion-status').value
+                },
+                encumbrance: document.getElementById('encumbrance').value,
+                hasBackpack: document.getElementById('has-backpack').checked,
+                equipped: document.getElementById('equipped').value,
+                inventory: document.getElementById('inventory').value,
+                weakness: document.getElementById('weakness').value,
+                talents: [1,2,3,4,5].map(i => document.getElementById(`talent${i}`).value),
+                conditions: {
+                    broken: document.getElementById('broken').checked,
+                    darkness: document.getElementById('darkness').checked,
+                    onfire: document.getElementById('onfire').checked,
+                    drowning: document.getElementById('drowning').checked,
+                    poisoned: document.getElementById('poisoned').checked,
+                    sick: document.getElementById('sick').checked,
+                    cold: document.getElementById('cold').checked,
+                    starving: document.getElementById('starving').checked,
+                    sleepy: document.getElementById('sleepy').checked
+                }
+            };
+        }
+
+        function populateData(data) {
+            if(!data) return;
+            document.getElementById('nickname').value = data.nickname || '';
+            document.getElementById('description').value = data.description || '';
+            if(data.image) { charImage = data.image; displayImage(data.image); }
+            
+            if(data.tracks) {
+                Object.assign(tracks, data.tracks);
+                renderTrack('wounds'); renderTrack('determination'); renderTrack('luck'); renderTrack('minionWounds');
+            }
+            
+            if(data.pips) {
+                Object.assign(pipValues, data.pips);
+                initPips();
+            }
+
+            if(data.minion) {
+                minionVisible = data.minionVisible || false;
+                document.getElementById('minion-section').style.display = minionVisible ? 'block' : 'none';
+                document.getElementById('minion-toggle-icon').textContent = minionVisible ? '▲ Contrai' : '▼ Espandi';
+                
+                document.getElementById('minion-name').value = data.minion.name || '';
+                document.getElementById('minion-type').value = data.minion.type || 'animale';
+                document.getElementById('minion-quality').value = data.minion.quality || 'media';
+                document.getElementById('minion-suc-got').value = data.minion.sucGot || 0;
+                document.getElementById('minion-suc-need').value = data.minion.sucNeed || 0;
+                document.getElementById('minion-skill1-name').value = data.minion.skill1Name || '';
+                document.getElementById('minion-skill2-name').value = data.minion.skill2Name || '';
+                document.getElementById('minion-skill3-name').value = data.minion.skill3Name || '';
+                document.getElementById('minion-talent').value = data.minion.talent || '';
+                document.getElementById('minion-upgrades').value = data.minion.upgrades || '';
+                document.getElementById('minion-status').value = data.minion.status || '';
+            }
+
+            document.getElementById('encumbrance').value = data.encumbrance || 0;
+            document.getElementById('has-backpack').checked = data.hasBackpack || false;
+            document.getElementById('equipped').value = data.equipped || '';
+            document.getElementById('inventory').value = data.inventory || '';
+            document.getElementById('weakness').value = data.weakness || '';
+            
+            data.talents?.forEach((t, i) => { 
+                const el = document.getElementById(`talent${i+1}`);
+                if(el) el.value = t; 
+            });
+            
+            if(data.conditions) {
+                for(let key in data.conditions) {
+                    const el = document.getElementById(key);
+                    if(el) el.checked = data.conditions[key];
+                }
+            }
+        }
+
+        // --- OBR INTEGRATION ---
+        OBR.onReady(async () => {
+            // Inizializza i cerchietti e le abilità
+            initPips();
+            renderTrack('wounds'); 
+            renderTrack('determination'); 
+            renderTrack('luck'); 
+            renderTrack('minionWounds');
+            
+            // 1. CARICAMENTO: Prendi i dati salvati nella stanza di Owlbear
+            const metadata = await OBR.room.getMetadata();
+            const savedData = metadata["com.ttrpg.scheda/data"];
+            if (savedData) populateData(savedData);
+
+            // 2. TASTO SALVA: Invia i dati a Owlbear
+            document.getElementById('save-btn').onclick = async () => {
+                const data = collectData();
+                await OBR.room.setMetadata({ "com.ttrpg.scheda/data": data });
+                showMsg('Sincronizzato con Owlbear!', 'success');
+            };
+
+            // 3. TASTO RESET: Pulisce tutto
+            document.getElementById('reset-btn').onclick = async () => {
+                if(confirm('Attenzione: Resettare tutti i dati della scheda?')) { 
+                    await OBR.room.setMetadata({ "com.ttrpg.scheda/data": null }); 
+                    location.reload(); 
+                }
+            };
+
+            // 4. AGGIORNAMENTO AUTOMATICO: Se un altro utente cambia qualcosa, la scheda si aggiorna
+            OBR.room.onMetadataChange((metadata) => {
+                const newData = metadata["com.ttrpg.scheda/data"];
+                if (newData) populateData(newData);
+            });
+
+            // 5. TASTO ESPORTA (rimane uguale, salva un file sul tuo PC)
+            document.getElementById('export-btn').onclick = () => {
+                const blob = new Blob([JSON.stringify(collectData(), null, 2)], {type: 'application/json'});
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `${document.getElementById('nickname').value || 'personaggio'}.json`;
+                a.click();
+            };
+
+            // 6. TASTO IMPORTA (carica un file dal tuo PC)
+            document.getElementById('import-btn').onclick = () => document.getElementById('file-input').click();
+            document.getElementById('file-input').onchange = (e) => {
+                const reader = new FileReader();
+                reader.onload = ev => { 
+                    populateData(JSON.parse(ev.target.result)); 
+                    showMsg('Dati Importati! Premi Salva per sincronizzare.', 'success'); 
+                };
+                reader.readAsText(e.target.files[0]);
+            };
+        });
+
+        // Funzione per i messaggi a schermo
+        function showMsg(text, cls) {
+            const m = document.getElementById('message');
+            m.textContent = text; m.className = cls; m.style.display = 'block';
+            setTimeout(()=>m.style.display='none', 2000);
+        }
+    </script>
+</body>
+</html>
